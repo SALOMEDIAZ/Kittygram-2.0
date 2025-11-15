@@ -1,0 +1,83 @@
+{
+    "posts": [
+        {
+            "id": 1,
+            "user": {
+                "name": "Mateo",
+                "profile_picture": "https://images.dog.ceo/breeds/labradoodle/Cali.jpg"
+            },
+            "content": "Mateo went to the park today and is so tired 🐾",
+            "image": "https://i.pinimg.com/1200x/65/42/cc/6542cc134cedd0905ec45472a39745a6.jpg",
+            "comments": [
+                {
+                    "user": {
+                        "name": "Lila",
+                        "profile_picture": "https://images.dog.ceo/breeds/gaddi-indian/Gaddi.jpg"
+                    },
+                    "content": "he must have made many friends!!"
+                },
+                {
+                    "user": {
+                        "name": "Milo",
+                        "profile_picture": "https://i.pinimg.com/1200x/c0/b0/fd/c0b0fd70a2383935745a9ca8b7f6d0fd.jpg"
+                    },
+                    "content": "he looks so happy"
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "user": {
+                "name": "Luna",
+                "profile_picture": "https://images.dog.ceo/breeds/spaniel-brittany/n02101388_4131.jpg"
+            },
+            "content": "is it normal that my cat sleeps too muchh?",
+            "image": "https://i.pinimg.com/736x/11/f2/5a/11f25a52a4af67d17041c3bf5bedfec5.jpg",
+            "comments": [
+                {
+                    "user": {
+                        "name": "David",
+                        "profile_picture": "https://images.dog.ceo/breeds/kuvasz/n02104029_1791.jpg"
+                    },
+                    "content": "yess!! specially if he is a kitty"
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "user": {
+                "name": "Princess",
+                "profile_picture": "https://images.dog.ceo/breeds/poodle-miniature/n02113712_3207.jpg"
+            },
+            "content": "new glasses for benji",
+            "image": "https://i.pinimg.com/736x/81/54/27/8154277151d97b390f80f29d9c438c1f.jpg",
+            "comments": [
+                {
+                    "user": {
+                        "name": "bella",
+                        "profile_picture": "https://images.dog.ceo/breeds/terrier-kerryblue/n02093859_3168.jpg"
+                    },
+                    "content": "aww so cute!!"
+                }
+            ]
+        },
+        {
+            "id": 4,
+            "user": {
+                "name": "benji",
+                "profile_picture": "https://i.pinimg.com/1200x/78/7c/c6/787cc65edc3e78d9bf0e96e288454ae6.jpg"
+            },
+            "content": "always cute",
+            "image": "https://i.pinimg.com/736x/fb/f4/6b/fbf46bf0085d03edfe4781ba83bc9d78.jpg",
+            "comments": [
+                {
+                    "user": {
+                        "name": "bella",
+                        "profile_picture": "https://images.dog.ceo/breeds/terrier-kerryblue/n02093859_3168.jpg"
+                    },
+                    "content": "she is tired"
+                }
+            ]
+        }
+    ]
+}

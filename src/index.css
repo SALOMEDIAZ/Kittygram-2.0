@@ -1,0 +1,34 @@
+@import url("https://db.onlinewebfonts.com/c/060fd297f19446447a9a1325ad5b889b?family=SF+Pro+Rounded");
+@import "tailwindcss";
+@plugin "daisyui" {
+    themes: light --default
+}
+
+/* --- GLOBAL FONT --- */
+@layer base {
+  body {
+    font-family: "SF Pro Rounded", system-ui, sans-serif;
+  }
+}
+
+/* Scroll*/
+.scroll-pink::-webkit-scrollbar {
+  height: 8px;
+}
+
+.scroll-pink::-webkit-scrollbar-track {
+  background: #ffe4ec;
+}
+
+.scroll-pink::-webkit-scrollbar-thumb {
+  background-color: #ff6b81;
+  border-radius: 4px;
+}
+
+/* pink scroll */
+.scroll-pink {
+  scrollbar-color: #ff6b81 #ffe4ec;
+  scrollbar-width: thin;
+}
+
+
