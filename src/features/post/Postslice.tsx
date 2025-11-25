@@ -35,15 +35,17 @@ const postSlice = createSlice({
         },
 
         // Increment likes for the post with the given id
-        likePost(state, action: PayloadAction<number>) {
-            const post = state.find((p) => p.id === action.payload);
+        likePost(state, action: PayloadAction<PostId>) {
+            const id = action.payload as PostId;
+            const post = state.find((p) => p.id === id);
             if (post) post.likes = (post.likes ?? 0) + 1;
         },
 
         // Replace comments array for a post (used when adding local comments)
-        updateComments(state, action: PayloadAction<{ id: number; comments: any[] }>) {
-            const post = state.find((p) => p.id === action.payload.id);
-            if (post) post.comments = action.payload.comments;
+        updateComments(state, action: PayloadAction<{ id: PostId; comments: any[] }>) {
+            const { id, comments } = action.payload;
+            const post = state.find((p) => p.id === id);
+            if (post) post.comments = comments;
         },
 
         // Replace an entire post (used for edits)
@@ -56,3 +58,5 @@ const postSlice = createSlice({
 
 export const { addPost, likePost, updateComments, updatePost } = postSlice.actions;
 export default postSlice.reducer;
+
+type PostId = string | number;

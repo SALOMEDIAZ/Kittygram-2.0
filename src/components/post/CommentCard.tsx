@@ -11,6 +11,8 @@ type Props = {
   post: Post;
 };
 
+const DEFAULT_AVATAR = "https://i.pinimg.com/736x/73/b1/96/73b1962e04f2f052f736f921e11da140.jpg";
+
 export default function CommentCard({ post }: Props) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [likes, setLikes] = useState(post.likes ?? 0);
@@ -45,12 +47,14 @@ export default function CommentCard({ post }: Props) {
   const handleLike = () => setLikes((prev) => prev + 1);
   const postWithUpdatedData: Post = { ...post, comments, likes };
 
+  const postIdKey = String(post.id);
+
   return (
     <div className="bg-white rounded-xl shadow-sm border p-5 w-[250px] flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <Link to={`/profile/${usernameSlug}`}>
           <img
-            src={post.user?.profile_picture}
+            src={post.user?.profile_picture ?? DEFAULT_AVATAR}
             alt={post.user?.name ?? ""}
             className="w-10 h-10 rounded-full object-cover"
           />
@@ -70,10 +74,10 @@ export default function CommentCard({ post }: Props) {
       <div className="border-t border-[#E5E5E5]" />
       <div className="flex flex-col gap-3">
         {comments.map((comment, i) => (
-          <div key={comment.id ?? `cmt-${i}`} className="flex items-start gap-3">
+          <div key={`${postIdKey}-c-${String(comment.id ?? "")}-${i}`} className="flex items-start gap-3">
             <img
-              src={comment.user.profile_picture}
-              alt={comment.user.name}
+              src={comment.user?.profile_picture && String(comment.user.profile_picture).trim() !== "" ? comment.user.profile_picture : DEFAULT_AVATAR}
+              alt={comment.user?.name ?? ""}
               className="w-8 h-8 rounded-full object-cover mt-1"
             />
             <div className="bg-[#F9F9F9] rounded-lg px-3 py-2 w-full">

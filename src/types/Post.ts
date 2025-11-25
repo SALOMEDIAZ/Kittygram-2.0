@@ -2,10 +2,11 @@ import type { User } from "./User";
 import type { Comment } from "./Comment";
 
 export type Post = {
-  id: number;
-  user: User;
+  id: number | string;
+  user?: Partial<User> & { id?: string };
+  user_id?: string;
   content: string;
-  image: string;
+  image?: string | null;
   likes?: number;
-  comments: Comment[];
+  comments?: Comment[] | any[];
 };

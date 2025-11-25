@@ -1,5 +1,9 @@
 export type User = {
-  username?: string;
+  // opcional para soportar usuarios de postsData que no tienen id
+  id?: string;
   name: string;
-  profile_picture: string;
+  username?: string;
+  email?: string;
+  profile_picture?: string | null;
+  [k: string]: any;
 };

@@ -1,25 +1,46 @@
 import { useState } from "react";
-import { useDispatch } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
-import { login } from "../../features/user/Userslice";
 import logo from "../../assets/images/Kittygram-logo.png";
-import catImg from "../../assets/images/Cat.png";
+import { supabase } from "../../supabaseClient";
+
+const DEFAULT_AVATAR = "https://i.pinimg.com/736x/73/b1/96/73b1962e04f2f052f736f921e11da140.jpg";
 
 export default function RegisterPage() {
-  const dispatch = useDispatch();
-  const [form, setForm] = useState({ name: "", username: "", profilePhoto: "" });
+  const [form, setForm] = useState({ name: "", username: "", email: "", profilePhoto: "" });
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const handleRegister = () => {
-    const payload = {
-      username: form.username,
-      name: form.name,
-      profile_picture: form.profilePhoto || catImg,
-    };
-    dispatch(login(payload));
-    localStorage.setItem("currentUser", JSON.stringify(payload));
-    navigate("/feed");
+  const handleRegister = async () => {
+    setError("");
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: form.email,
+      password,
+      options: {
+        data: {
+          name: form.name,
+          username: form.username,
+        },
+      },
+    });
+    if (signUpError) {
+      setError(signUpError.message);
+      return;
+    }
+    if (!data.user?.id) {
+      setError("Por favor confirma tu correo electrónico antes de continuar.");
+      return;
+    }
+    await supabase
+      .from("User-new")
+      .insert({
+        id: data.user.id,
+        name: form.name,
+        username: form.username,
+        email: form.email,
+        profile_picture: form.profilePhoto || DEFAULT_AVATAR,
+      });
+    navigate("/auth/login");
   };
 
   return (
@@ -45,7 +66,12 @@ export default function RegisterPage() {
             onChange={(e) => setForm({ ...form, username: e.target.value })}
             className="w-full border border-[#EFE6E7] rounded-full px-4 py-3 mb-3 shadow-sm"
           />
-
+          <input
+            placeholder="Email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            className="w-full border border-[#EFE6E7] rounded-full px-4 py-3 mb-3 shadow-sm"
+          />
           <input
             placeholder="Password (min 6 chars)"
             value={password}
@@ -53,6 +79,8 @@ export default function RegisterPage() {
             type="password"
             className="w-full border border-[#EFE6E7] rounded-full px-4 py-3 mb-3 shadow-sm"
           />
+          {error && <div className="text-red-500 mb-2">{error}</div>}
+
           <div className="mb-4">
             <button
               onClick={handleRegister}
