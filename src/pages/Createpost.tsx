@@ -1,9 +1,9 @@
 import { useDispatch, useSelector } from "react-redux";
 import { addPost } from "../features/post/Postslice";
-import { addUserPost } from "../features/user/Userslice";
 import type { RootState } from "../store/store";
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { supabase } from "../supabaseClient";
 
 export default function CreatePost() {
   const dispatch = useDispatch();
@@ -28,30 +28,87 @@ export default function CreatePost() {
     }
   };
 
-  const handleCreate = () => {
-    if (!user) return;
-    const name = user.name || "Anonymous";
-    const newPost = {
-      id: Date.now(),
-      user: {
-        name: name,
-        profile_picture: user.profile_picture || "https://images.dog.ceo/breeds/labradoodle/Cali.jpg",
-      },
-      content: text,
-      image: imageUrl,
-      likes: 0,
-      comments: [],
-    };
+  const handleCreatePost = async () => {
+    try {
+      // Get authenticated user
+      const { data: authRes } = await supabase.auth.getUser();
+      const userId = authRes?.user?.id;
 
-  // add to global feed
-  dispatch(addPost(newPost));
-  // also add to current user's profile posts
-  dispatch(addUserPost(newPost));
-  // Redirect to feed immediately
-  setText("");
-  setImageUrl("");
-  setPreview("");
-  navigate("/feed");
+      if (!userId) {
+        alert("Debes estar logueado para crear un post");
+        return;
+      }
+
+      if (!text.trim()) {
+        alert("El contenido del post no puede estar vacío");
+        return;
+      }
+
+      // Get user data from Supabase if not in Redux
+      let userData = user;
+      if (!userData || !userData.name) {
+        const { data: userInfo } = await supabase
+          .from("User-new")
+          .select("id, name, username, profile_picture")
+          .eq("id", userId)
+          .maybeSingle();
+        
+        if (userInfo) {
+          userData = {
+            id: userInfo.id,
+            name: userInfo.name,
+            username: userInfo.username,
+            profile_picture: userInfo.profile_picture,
+          };
+        }
+      }
+
+      // Create post in Supabase (without likes - that column doesn't exist)
+      const { data, error } = await supabase
+        .from("Post-new")
+        .insert({
+          user_id: userId,
+          content: text.trim(),
+          image: imageUrl || null,
+          // Note: likes column doesn't exist in Supabase, it's handled in Redux
+          // created_at is handled automatically by Supabase
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error("Error creating post:", error);
+        alert(`Error al crear el post: ${error.message || "Error desconocido"}`);
+        return;
+      }
+
+      // Also dispatch to Redux for instant feedback
+      dispatch(
+        addPost({
+          id: data.id,
+          user_id: userId,
+          user: { 
+            id: userData?.id || userId,
+            name: userData?.name ?? "You", 
+            username: userData?.username,
+            profile_picture: userData?.profile_picture 
+          },
+          content: text.trim(),
+          image: imageUrl || null,
+          likes: 0, // Likes are stored in Redux, not Supabase
+          comments: [],
+          created_at: data.created_at || new Date().toISOString(),
+        })
+      );
+
+      setText("");
+      setImageUrl("");
+      setPreview("");
+      navigate("/feed");
+    } catch (err) {
+      console.error("Unexpected error creating post:", err);
+      alert("Error inesperado al crear el post. Por favor intenta de nuevo.");
+    }
   };
 
   return (
@@ -89,7 +146,7 @@ export default function CreatePost() {
         />
         
         <button
-          onClick={handleCreate}
+          onClick={handleCreatePost}
           disabled={!text.trim()}
           className="w-full bg-[#FF6B81] text-white py-2 rounded-md hover:bg-[#e85c72] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >

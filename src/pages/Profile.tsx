@@ -45,80 +45,46 @@ export default function Profile() {
       let profileData: any = null;
 
       if (username) {
-        // 1) Buscar por username exacto
-        const byUsername = await supabase
-          .from("User-new")
-          .select("id, name, username, email, profile_picture")
-          .eq("username", username)
-          .maybeSingle();
-        profileData = byUsername.data ?? null;
-
-        // 2) si no, si parece uuid, intentar buscar por id
+        // Check if param is UUID (most likely — posted via user_id)
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(username));
-        if (!profileData && isUuid) {
-          const byId = await supabase
+        
+        if (isUuid) {
+          // Direct search by UUID id
+          const { data } = await supabase
             .from("User-new")
             .select("id, name, username, email, profile_picture")
             .eq("id", username)
             .maybeSingle();
-          profileData = byId.data ?? null;
-        }
-
-     
-        if (!profileData) {
-          const paramSpaces = String(username).replace(/-/g, " ");
-          const byName = await supabase
+          profileData = data ?? null;
+        } else {
+          // Search by username first
+          const { data: byUsername } = await supabase
             .from("User-new")
             .select("id, name, username, email, profile_picture")
-            .ilike("name", `%${paramSpaces}%`)
-            .limit(1)
+            .eq("username", username)
             .maybeSingle();
-          profileData = byName.data ?? null;
-        }
+          profileData = byUsername ?? null;
 
-        // 4) fallback: if still not found in Supabase, check mock postsData.json
-        if (!profileData) {
-			try {
-				let json: any = null;
-				const base = import.meta.env.BASE_URL ?? "/";
-				const candidates = [
-					`${base}data/postsData.json`,
-					`/data/postsData.json`,
-					`data/postsData.json`,
-				];
-				for (const url of candidates) {
-					try {
-						const resp = await fetch(url);
-						if (!resp.ok) continue;
-						const ct = (resp.headers.get("content-type") || "").toLowerCase();
-						if (!ct.includes("application/json")) continue;
-						json = await resp.json();
-						break;
-					} catch {
-						continue;
-					}
-				}
-				if (json) {
-					const all: any[] = json.posts ?? [];
-					const slug = (s?: string) => (s ? String(s).toLowerCase().replace(/\s+/g, "-") : "");
-					let matched = all.find((p) => p.user?.name === username);
-					if (!matched) matched = all.find((p) => slug(p.user?.name) === username);
-					if (!matched) matched = all.find((p) => p.user?.name?.toLowerCase() === String(username).toLowerCase());
-					if (matched) {
-						const publicName = slug(matched.user.name);
-						navigate(`/profile-public/${encodeURIComponent(publicName)}`, { replace: true });
-						setLoading(false);
-						return;
-					}
-				}
-			} catch (err) {
-				console.warn("Error checking postsData fallback:", err);
-			}
-		}
+          // If not found, try by name
+          if (!profileData) {
+            const paramSpaces = String(username).replace(/-/g, " ");
+            const { data: byName } = await supabase
+              .from("User-new")
+              .select("id, name, username, email, profile_picture")
+              .ilike("name", `%${paramSpaces}%`)
+              .limit(1)
+              .maybeSingle();
+            profileData = byName ?? null;
+          }
+        }
       } else if (authId) {
-        // No hay param: mostrar perfil del usuario autenticado
-        const me = await supabase.from("User-new").select("id, name, username, email, profile_picture").eq("id", authId).maybeSingle();
-        profileData = me.data ?? null;
+        // No param: show authenticated user's profile
+        const { data: me } = await supabase
+          .from("User-new")
+          .select("id, name, username, email, profile_picture")
+          .eq("id", authId)
+          .maybeSingle();
+        profileData = me ?? null;
       }
 
       if (profileData && typeof profileData.id === "string") {
@@ -143,48 +109,89 @@ export default function Profile() {
     fetchUser();
   }, [username, navigate]);
 
-  // Load posts for the shown profile (prefer Redux store, fallback to Supabase tables)
+  // Load posts for the shown profile (from both Redux/JSON and Supabase)
   useEffect(() => {
-		const loadProfilePosts = async () => {
-			if (!user) {
-				setProfilePosts([]);
-				return;
-			}
+    const loadProfilePosts = async () => {
+      if (!user) {
+        setProfilePosts([]);
+        return;
+      }
 
-			// 1) Prefer posts already in Redux store
-			const fromStore = posts.filter((p) => {
-				if (p.user_id && String(p.user_id) === String(user.id)) return true;
-				if (p.user && (p.user as any).id && String((p.user as any).id) === String(user.id)) return true;
-				if ((p as any).author_id && String((p as any).author_id) === String(user.id)) return true;
-				return false;
-			});
-			if (fromStore.length > 0) {
-				setProfilePosts(fromStore);
-				return;
-			}
+      const userIdStr = String(user.id);
+      const allProfilePosts: any[] = [];
 
-			// 2) Fallback: try several possible Supabase table names (first that returns rows)
-			const candidateTables = ["Post-new", "posts", "Posts", "Post"];
-			for (const table of candidateTables) {
-				try {
-					const res = await supabase.from(table).select("*").eq("user_id", user.id);
-					if ((res as any).error) continue;
-					const data = (res as any).data;
-					if (Array.isArray(data) && data.length > 0) {
-						setProfilePosts(data);
-						return;
-					}
-				} catch {
-					// ignore and try next table
-					continue;
-				}
-			}
+      // 1) FIRST: Try Redux store (posts from JSON)
+      const fromStore = posts.filter((p) => {
+        // Check user_id field (main)
+        if (p.user_id && String(p.user_id) === userIdStr) return true;
+        // Check nested user.id
+        if ((p as any).user?.id && String((p as any).user.id) === userIdStr) return true;
+        // Check flattened author_id
+        if ((p as any).author_id && String((p as any).author_id) === userIdStr) return true;
+        // Check by username
+        if (user.username && (p as any).user?.username === user.username) return true;
+        // Check by name (for JSON users that might match)
+        if (user.name && (p as any).user?.name === user.name) return true;
+        return false;
+      });
 
-			// 3) No posts found
-			setProfilePosts([]);
-		};
-		loadProfilePosts();
-	}, [user, posts, supabase]);
+      if (fromStore.length > 0) {
+        console.log(`[Profile] Found ${fromStore.length} posts in Redux store for user ${userIdStr}`);
+        allProfilePosts.push(...fromStore);
+      }
+
+      // 2) SECOND: Try Supabase (merge with Redux posts)
+      console.log(`[Profile] Querying Supabase for user ${userIdStr}`);
+      try {
+        const { data, error } = await supabase
+          .from("Post-new")
+          .select("id, user_id, content, image, created_at, comments")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+        
+        if (error) {
+          console.error("Error loading posts from Supabase:", error);
+        } else if (Array.isArray(data) && data.length > 0) {
+          console.log(`[Profile] Found ${data.length} posts in Supabase`);
+          // Enrich with user data and likes from Redux
+          const enrichedData = data.map((p: any) => {
+            const reduxPost = posts.find((rp) => String(rp.id) === String(p.id));
+            return {
+              ...p,
+              likes: reduxPost?.likes ?? 0,
+              user: {
+                id: user.id,
+                name: user.name,
+                username: user.username,
+                profile_picture: user.profile_picture,
+              },
+            };
+          });
+          
+          // Merge with Redux posts, avoiding duplicates
+          enrichedData.forEach((supabasePost) => {
+            const exists = allProfilePosts.some((p) => String(p.id) === String(supabasePost.id));
+            if (!exists) {
+              allProfilePosts.push(supabasePost);
+            }
+          });
+        }
+      } catch (err) {
+        console.error("Error fetching posts from Supabase:", err);
+      }
+
+      // Sort by created_at or id (newest first)
+      allProfilePosts.sort((a, b) => {
+        const aDate = a.created_at ? new Date(a.created_at).getTime() : (Number(a.id) || 0);
+        const bDate = b.created_at ? new Date(b.created_at).getTime() : (Number(b.id) || 0);
+        return bDate - aDate;
+      });
+
+      setProfilePosts(allProfilePosts);
+    };
+
+    loadProfilePosts();
+  }, [user, posts]); // Include `posts` to update when Redux store changes
 
   // Solo muestra el perfil si el usuario tiene username
   if (loading) {
@@ -289,14 +296,22 @@ export default function Profile() {
         </div>
 
         <div className="mt-8">
-          <h3 className="text-lg font-semibold text-[#4B4B4B] mb-4">Your posts</h3>
+          <h3 className="text-lg font-semibold text-[#4B4B4B] mb-4">
+            {isOwner ? "Your posts" : `${user.name}'s posts`}
+          </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {profilePosts.map((post, idx) => (
-              <PostCard
-                key={`${String(post.id)}-${((post as any).user?.id ?? (post as any).user?.name ?? post.user_id ?? idx)}`}
-                post={post}
-              />
-            ))}
+            {profilePosts.length === 0 ? (
+              <div className="p-4 text-center text-sm text-[#907E72]">
+                No posts yet.
+              </div>
+            ) : (
+              profilePosts.map((post, idx) => (
+                <PostCard
+                  key={`${String(post.id)}-${String(post.user_id ?? post.id)}-${idx}`}
+                  post={post}
+                />
+              ))
+            )}
           </div>
         </div>
       </div>
